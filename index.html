@@ -26,6 +26,10 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent)}label{display
 <section class="card"><h2 id="formTitle">Create product content</h2><p class="hint" id="formHint">Use truthful details. Never add claims you cannot verify.</p>
 <label for="product" id="productLabel">Product name</label><input id="product" maxlength="160" placeholder="e.g. Handmade ceramic mug">
 <div class="two"><div><label for="audience" id="audienceLabel">Target customer</label><input id="audience" maxlength="160" placeholder="e.g. Gift shoppers"></div><div><label for="tone" id="toneLabel">Tone</label><select id="tone"><option value="friendly">Friendly</option><option value="premium">Premium</option><option value="playful">Playful</option><option value="professional">Professional</option></select></div></div>
+ <label for="productImage" id="imageLabel">Product image (optional)</label>
+<input id="productImage" type="file" accept="image/*">
+<img id="imagePreview" alt="Product image preview" hidden style="max-width:100%;max-height:280px;object-fit:contain;margin:12px 0;border-radius:12px">
+ 
 <label for="details" id="detailsLabel">Product details and verified features</label><textarea id="details" rows="5" maxlength="1800" placeholder="Materials, size, use, care instructions, what is included…"></textarea>
 <div class="two"><div><label for="contentType" id="typeLabel">Content type</label><select id="contentType"><option value="both">Description + social caption</option><option value="description">Product description</option><option value="social">Social media caption</option><option value="translate">Localize into another language</option></select></div><div><label for="outputLang" id="outputLabel">Output language</label><select id="outputLang"><option value="English">English</option><option value="Arabic">Arabic</option><option value="French">French</option><option value="Spanish">Spanish</option><option value="Turkish">Turkish</option></select></div></div>
 <button class="primary" id="generate">Generate copy</button><div class="status" id="status" role="status" aria-live="polite"></div>
@@ -43,10 +47,65 @@ ar:{eyebrow:"لأصحاب المتاجر الصغيرة",headline:"وصف أفض
 let lang="en";
 function setLang(next){lang=next;document.documentElement.lang=next;document.documentElement.dir=next==="ar"?"rtl":"ltr";const t=copyText[next];["eyebrow","intro","formTitle","formHint","productLabel","audienceLabel","toneLabel","detailsLabel","typeLabel","outputLabel","generate","resultTitle","resultHint","disclaimer","privacyLink","footerNote"].forEach(id=>{const el=$(id);if(el)el.innerHTML=t[id]});$("headline").innerHTML=t.headline;$("copy").textContent=t.copy;[...$("tone").options].forEach(o=>o.textContent=t.tone[o.value]);[...$("contentType").options].forEach(o=>o.textContent=t.types[o.value]);$("product").placeholder=next==="ar"?"مثال: كوب خزفي مصنوع يدويًا":"e.g. Handmade ceramic mug";$("audience").placeholder=next==="ar"?"مثال: الباحثون عن الهدايا":"e.g. Gift shoppers";$("details").placeholder=next==="ar"?"الخامات، المقاس، الاستخدام، تعليمات العناية، محتويات العبوة…":"Materials, size, use, care instructions, what is included…"}
 $("uiLang").addEventListener("change",e=>setLang(e.target.value));
+$("productImage").addEventListener("change", function () {
+  const file = this.files && this.files[0];
+  const preview = $("imagePreview");
+
+  if (!file) {
+    preview.removeAttribute("src");
+    preview.hidden = true;
+    return;
+  }
+
+  if (!file.type.startsWith("image/")) {
+    this.value = "";
+    preview.removeAttribute("src");
+    preview.hidden = true;
+    $("status").className = "status error";
+    $("status").textContent = "Please select a valid image.";
+    return;
+  }
+
+  if (file.size > 10 * 1024 * 1024) {
+    this.value = "";
+    preview.removeAttribute("src");
+    preview.hidden = true;
+    $("status").className = "status error";
+    $("status").textContent = "Image must be smaller than 10 MB.";
+    return;
+  }
+
+  preview.src = URL.createObjectURL(file);
+  preview.hidden = false;
+});
+
 $("generate").addEventListener("click",async()=>{
  const t=copyText[lang], product=$("product").value.trim(), details=$("details").value.trim();
  if(!product||!details){$("status").className="status error";$("status").textContent=t.need;return}
- const payload={product,audience:$("audience").value.trim(),tone:$("tone").value,details,contentType:$("contentType").value,outputLang:$("outputLang").value};
+
+const payload = {
+  product,
+  audience: $("audience").value.trim(),
+  tone: $("tone").value,
+  details,
+  contentType: $("contentType").value,
+  outputLang: $("outputLang").value
+};
+
+const imageFile = $("productImage").files[0];
+
+if (imageFile) {
+  const imageData = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Could not read image."));
+    reader.readAsDataURL(imageFile);
+  });
+
+  payload.image = imageData.split(",")[1];
+  payload.mimeType = imageFile.type;
+}
+
  $("generate").disabled=true;$("status").className="status";$("status").textContent=t.working;$("output").textContent="";
  try{
   const r=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
