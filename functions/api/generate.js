@@ -14,24 +14,66 @@ export async function onRequestPost(context) {
 
     const body = await request.json();
 
+    const {
+      product = "",
+      audience = "",
+      tone = "friendly",
+      details = "",
+      contentType = "both",
+      outputLang = "English",
+      image,
+      mimeType
+    } = body;
+
     const prompt = `
 You are ProductLift AI, a professional ecommerce
 copywriting assistant for small businesses worldwide.
 
-Create useful marketing content based on the user's
-product information below.
+Product name: ${product}
+Target customer: ${audience}
+Tone: ${tone}
+Verified details: ${details}
+Content type: ${contentType}
+Output language: ${outputLang}
 
-User request:
-${JSON.stringify(body)}
+If an image is provided, analyze the visible product.
+Describe only visible characteristics you can reasonably identify.
+Do not guess hidden specifications, materials, brands, prices,
+or safety claims. If image details are uncertain, say so.
+
+Create useful, truthful marketing content based on the
+provided product information and image.
 
 Follow the requested language and tone.
-If the user requests Arabic, use natural Arabic and RTL-friendly text.
-If the user requests English, use clear, natural English.
+Use natural Arabic when Arabic is requested.
 Never invent product specifications or guarantees.
 Return the finished marketing content directly.
 `;
 
-    const response ="https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    const parts = [{ text: prompt }];
+
+    if (image) {
+      if (
+        typeof image !== "string" ||
+        image.length > 8_000_000 ||
+        !["image/jpeg", "image/png", "image/webp"].includes(mimeType)
+      ) {
+        return Response.json(
+          { error: "Invalid image. Use JPEG, PNG, or WebP under the size limit." },
+          { status: 400 }
+        );
+      }
+
+      parts.push({
+        inline_data: {
+          mime_type: mimeType,
+          data: image
+        }
+      });
+    }
+
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
       {
         method: "POST",
         headers: {
@@ -39,11 +81,7 @@ Return the finished marketing content directly.
           "x-goog-api-key": apiKey
         },
         body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: prompt }]
-            }
-          ]
+          contents: [{ parts }]
         })
       }
     );
