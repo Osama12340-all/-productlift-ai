@@ -89,6 +89,16 @@ Return the finished marketing content directly.
     const data = await response.json();
 
     if (!response.ok) {
+  const errorDetails = await response.text();
+
+  return Response.json(
+    {
+      error: "AI provider request failed.",
+      details: errorDetails
+    },
+    { status: 502 }
+  );
+}
       return Response.json(
         { error: "AI provider request failed." },
         { status: 502 }
