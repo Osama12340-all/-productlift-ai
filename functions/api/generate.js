@@ -39,7 +39,7 @@ Output language: ${outputLang}
 If an image is provided, analyze the visible product.
 Describe only visible characteristics you can reasonably identify.
 Do not guess hidden specifications, materials, brands, prices,
-or safety claims. If image details are uncertain, say so.
+or safety claims.
 
 Create useful, truthful marketing content based on the
 provided product information and image.
@@ -59,7 +59,10 @@ Return the finished marketing content directly.
         !["image/jpeg", "image/png", "image/webp"].includes(mimeType)
       ) {
         return Response.json(
-          { error: "Invalid image. Use JPEG, PNG, or WebP under the size limit." },
+          {
+            error:
+              "Invalid image. Use JPEG, PNG, or WebP under the size limit."
+          },
           { status: 400 }
         );
       }
@@ -89,18 +92,12 @@ Return the finished marketing content directly.
     const data = await response.json();
 
     if (!response.ok) {
-  const errorDetails = await response.text();
-
-  return Response.json(
-    {
-      error: "AI provider request failed.",
-      details: errorDetails
-    },
-    { status: 502 }
-  );
-}
       return Response.json(
-        { error: "AI provider request failed." },
+        {
+          error: "AI provider request failed.",
+          details:
+            data.error?.message || "The AI provider rejected the request."
+        },
         { status: 502 }
       );
     }
